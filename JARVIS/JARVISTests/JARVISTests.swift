@@ -10,10 +10,16 @@ import Testing
 
 struct JARVISTests {
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
+    @Test func explicitScreenRequestsCaptureAFrame() async throws {
+        #expect(ScreenCaptureManager.requestNeedsScreenshot(
+            "Inspect my current screen and list visible apps."
+        ))
+        #expect(ScreenCaptureManager.requestNeedsScreenshot(
+            "Tell me what applications are visible."
+        ))
+        #expect(!ScreenCaptureManager.requestNeedsScreenshot(
+            "Open Notes and create a new note."
+        ))
     }
 
 }

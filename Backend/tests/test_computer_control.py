@@ -93,7 +93,13 @@ class ExplicitComputerApprovalTests(unittest.IsolatedAsyncioTestCase):
                     conversation_id="computer-e2e",
                     tool_call_id="computer-click-1",
                     assistant_message={"role": "assistant", "tool_calls": []},
-                    agent_state=[{"role": "user", "content": "click save"}],
+                    agent_state=[{
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "click save"},
+                            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,test"}},
+                        ],
+                    }],
                 )
                 self.assertTrue(approval["approval_required"])
                 approval_id = approval["approval"]["id"]
@@ -124,6 +130,26 @@ class ExplicitComputerApprovalTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(result["success"])
         self.assertEqual(result["result"]["message"], "Clicked approved target.")
+
+    async def test_click_without_screen_image_is_blocked_before_approval(self):
+        executor = ToolExecutor()
+        result = await executor.execute(
+            name="computer_click",
+            arguments={
+                "x": 100,
+                "y": 200,
+                "target": "New Note button",
+                "application": "Notes",
+            },
+            conversation_id="no-screen-click",
+            tool_call_id="no-screen-click-1",
+            assistant_message={"role": "assistant", "tool_calls": []},
+            agent_state=[{"role": "user", "content": "create a note"}],
+        )
+
+        self.assertFalse(result["success"])
+        self.assertIn("fresh screenshot is required", result["error"])
+        self.assertFalse(result.get("approval_required", False))
 
     async def test_approved_app_launch_reaches_native_bridge_once(self):
         executor = ToolExecutor()

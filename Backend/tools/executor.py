@@ -139,6 +139,12 @@ class ToolExecutor:
         tool, error = self._validate(name, arguments)
         if error:
             return error
+        if name == "computer_click" and not _has_screen_image(agent_state):
+            return {
+                "success": False,
+                "tool": name,
+                "error": "A fresh screenshot is required to ground a click. Share the screen, then retry.",
+            }
         if (
             tool.always_require_approval
             or permission_manager.requires_approval(tool.permission)
@@ -233,3 +239,14 @@ class ToolExecutor:
 
 
 executor = ToolExecutor()
+
+
+def _has_screen_image(messages: list[dict] | None) -> bool:
+    if not isinstance(messages, list):
+        return False
+    return any(
+        isinstance(part, dict) and part.get("type") == "image_url"
+        for message in messages
+        if isinstance(message, dict) and isinstance(message.get("content"), list)
+        for part in message["content"]
+    )

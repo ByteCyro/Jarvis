@@ -7,7 +7,8 @@ Last updated: 2026-12-30
 - SwiftUI chat with persistent conversation history and approval cards.
 - FastAPI agent orchestration, local LiteLLM/Ollama chat, bounded conversation context, and serialized requests per conversation.
 - Approval lifecycle covers reject, expiry, one-time execution, resume, cancellation, and duplicate decisions.
-- User-triggered one-shot screen capture attached directly to a tool-enabled chat request, so the planner can use that view when preparing a computer action. Image bytes are omitted from conversation history and persisted approval context.
+- One-shot screen capture is attached to requests that explicitly ask JARVIS to inspect the screen, as well as when the screen button is used. Image bytes are omitted from conversation history and persisted approval context.
+- The agent prompt directs macOS requests to the registered computer tools. Click requests without an attached screenshot are rejected before approval; common Notes workflows use the app launch and approved keyboard tools.
 - Computer action bridge for one left click, exact text entry (up to 300 characters), a small set of basic keys and standard Command shortcuts, and opening an installed app by bundle identifier. Every action requires the approval card, including in Always Allow mode. App launching validates the installed app identity; input actions check Accessibility trust. Actions expire after 45 seconds.
 - Xcode project discovery, macOS build, unit tests, and UI tests. The chat UI test checks that the screen-share control is present.
 - Git repository initialized and pushed to [ByteCyro/Jarvis](https://github.com/ByteCyro/Jarvis). Local author is configured as ByteCyro. Build output, local databases, virtual environments, model weights, and voice samples are ignored.
@@ -30,5 +31,6 @@ Last updated: 2026-12-30
 
 ## Verification
 
-- Backend: `Backend/.venv/bin/python -m unittest discover -s Backend/tests -v` (30 tests passed on 2026-12-30).
+- Backend: `Backend/.venv/bin/python -m unittest discover -s Backend/tests -v` (32 tests passed on 2026-12-30).
 - macOS: `xcodebuild -project JARVIS/JARVIS.xcodeproj -scheme JARVIS -configuration Debug -destination 'platform=macOS' -derivedDataPath .xcode-derived CODE_SIGNING_ALLOWED=NO test` (2 UI tests and 1 unit test passed on 2026-12-30).
+- Live local-model check: Qwen 3.5 identified a synthetic screenshot through `/chat/stream`, selected `computer_open_app` for a Notes request, and the API emitted a real approval payload. That launch approval was rejected, so native app launch and typing still need an in-app approved run.

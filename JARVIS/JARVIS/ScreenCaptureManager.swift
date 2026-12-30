@@ -4,6 +4,17 @@ import ScreenCaptureKit
 
 @MainActor
 final class ScreenCaptureManager {
+    nonisolated static func requestNeedsScreenshot(_ request: String) -> Bool {
+        let normalized = request.lowercased()
+        let explicitScreenPhrases = [
+            "current screen", "my screen", "on screen", "visible on", "what's visible",
+            "what is visible", "what do you see", "inspect the screen", "inspect my screen",
+            "look at my screen", "which apps are open", "what applications are open",
+            "applications are visible", "apps are visible",
+        ]
+        return explicitScreenPhrases.contains { normalized.contains($0) }
+    }
+
     func captureJPEG() async throws -> Data {
         guard CGPreflightScreenCaptureAccess()
             || CGRequestScreenCaptureAccess() else {

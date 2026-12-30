@@ -604,7 +604,7 @@ struct JarvisChatPage: View {
     let onBack: () -> Void
 
     private func sendMessage(_ overrideMessage: String? = nil) {
-        guard chatManager.pendingApproval == nil else {
+        guard chatManager.pendingApproval == nil, !isCapturingScreen else {
             return
         }
 
@@ -618,11 +618,24 @@ struct JarvisChatPage: View {
 
         userMessage = ""
 
-        // This also interrupts an existing response.
+        // Explicit screen inspection requests include a fresh one-shot capture.
         Task {
+            var screenImage: Data?
+            if ScreenCaptureManager.requestNeedsScreenshot(message) {
+                isCapturingScreen = true
+                do {
+                    screenImage = try await screenCapture.captureJPEG()
+                } catch {
+                    isCapturingScreen = false
+                    chatManager.errorMessage = error.localizedDescription
+                    return
+                }
+                isCapturingScreen = false
+            }
             await chatManager.send(
                 message: message,
-                model: model
+                model: model,
+                screenImage: screenImage
             )
         }
     }

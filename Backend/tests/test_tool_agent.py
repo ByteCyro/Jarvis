@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from agents import tool_agent
-from agents.orchestrator import PendingApprovalError
+from agents.orchestrator import PendingApprovalError, SYSTEM_PROMPT
 from api import routes
 from tools.executor import ToolExecutor
 
@@ -17,6 +17,14 @@ def tool_call(call_id: str, name: str) -> dict:
 
 
 class ToolAgentApprovalTests(unittest.IsolatedAsyncioTestCase):
+    async def test_system_prompt_routes_mac_requests_to_computer_tools(self):
+        self.assertIn("Use the provided computer tools", SYSTEM_PROMPT)
+        self.assertIn("Do not use get_system_info as a substitute", SYSTEM_PROMPT)
+        self.assertIn("Apple Notes is com.apple.Notes", SYSTEM_PROMPT)
+        self.assertIn("Use computer_click only when a current screenshot is attached", SYSTEM_PROMPT)
+        self.assertIn("For a new Apple Notes note without a screenshot", SYSTEM_PROMPT)
+        self.assertIn("Wait for each result", SYSTEM_PROMPT)
+
     async def test_non_streaming_endpoint_returns_conflict_for_pending_approval(self):
         with patch.object(
             routes,
