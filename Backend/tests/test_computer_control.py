@@ -1,8 +1,15 @@
 import asyncio
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from computer.broker import ComputerActionBroker
+from computer.broker import computer_action_broker
+from approvals.manager import approval_manager
+from memory import store
+from memory.store import initialize_memory
+from tools.builtin import computer_control
 from tools.executor import ToolExecutor
 from tools.registry import Tool
 
@@ -63,6 +70,60 @@ class ExplicitComputerApprovalTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["approval_required"])
         self.assertEqual(result["approval"], approval)
         create.assert_called_once()
+
+    async def test_approved_computer_tool_reaches_native_bridge_once(self):
+        executor = ToolExecutor()
+        arguments = {
+            "x": 42,
+            "y": 73,
+            "target": "Save button",
+            "application": "TextEdit",
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch.object(store, "DB_PATH", Path(directory) / "memory.sqlite3"),
+                patch.object(computer_control, "computer_action_broker", computer_action_broker),
+                patch("tools.executor.permission_manager.requires_approval", return_value=False),
+            ):
+                initialize_memory()
+                approval = await executor.execute(
+                    name="computer_click",
+                    arguments=arguments,
+                    conversation_id="computer-e2e",
+                    tool_call_id="computer-click-1",
+                    assistant_message={"role": "assistant", "tool_calls": []},
+                    agent_state=[{"role": "user", "content": "click save"}],
+                )
+                self.assertTrue(approval["approval_required"])
+                approval_id = approval["approval"]["id"]
+                self.assertIsNone(await computer_action_broker.next_action())
+
+                self.assertTrue(
+                    approval_manager.decide(approval_id, approved=True)["success"]
+                )
+                execution = asyncio.create_task(executor.execute_approved(approval_id))
+                for _ in range(20):
+                    action = await computer_action_broker.next_action()
+                    if action is not None:
+                        break
+                    await asyncio.sleep(0)
+                else:
+                    self.fail("Approved computer action was not dispatched.")
+
+                self.assertEqual(action["kind"], "click")
+                self.assertEqual(action["arguments"], arguments)
+                self.assertTrue(
+                    await computer_action_broker.complete(
+                        action["id"],
+                        success=True,
+                        message="Clicked approved target.",
+                    )
+                )
+                result = await execution
+
+        self.assertTrue(result["success"])
+        self.assertEqual(result["result"]["message"], "Clicked approved target.")
 
 
 if __name__ == "__main__":
