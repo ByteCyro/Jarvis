@@ -5,6 +5,6 @@
 	<key>Microphone Usage Description</key>
 	<string>JARVIS needs microphone access to record your voice commands</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>JARVIS captures one screenshot only when you press the screen analysis button, so it can answer questions about what is visible.</string>
+	<string>JARVIS captures a screenshot when you explicitly ask it to inspect your screen or press the screen button.</string>
 </dict>
 </plist>

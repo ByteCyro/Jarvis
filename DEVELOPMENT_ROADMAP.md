@@ -9,6 +9,7 @@ Last updated: 2026-12-30
 - Approval lifecycle covers reject, expiry, one-time execution, resume, cancellation, and duplicate decisions.
 - One-shot screen capture is attached to requests that explicitly ask JARVIS to inspect the screen, as well as when the screen button is used. Image bytes are omitted from conversation history and persisted approval context.
 - The agent prompt directs macOS requests to the registered computer tools. Click requests without an attached screenshot are rejected before approval; common Notes workflows use the app launch and approved keyboard tools.
+- Permission failures now report the running bundle ID, signing identifier, team, and designated requirement. Screen Recording is requested at most once per app process; subsequent captures use the non-prompting preflight check.
 - Computer action bridge for one left click, exact text entry (up to 300 characters), a small set of basic keys and standard Command shortcuts, and opening an installed app by bundle identifier. Every action requires the approval card, including in Always Allow mode. App launching validates the installed app identity; input actions check Accessibility trust. Actions expire after 45 seconds.
 - Xcode project discovery, macOS build, unit tests, and UI tests. The chat UI test checks that the screen-share control is present.
 - Git repository initialized and pushed to [ByteCyro/Jarvis](https://github.com/ByteCyro/Jarvis). Local author is configured as ByteCyro. Build output, local databases, virtual environments, model weights, and voice samples are ignored.
@@ -20,6 +21,7 @@ Last updated: 2026-12-30
 - Screen context is a one-shot attachment and is not kept current during a multi-step task. Continuous screen sharing and refreshed target checks are not implemented.
 - File and image upload is not implemented.
 - macOS permissions must be granted by the user under System Settings → Privacy & Security → Screen Recording and Accessibility.
+- TCC continuity across rebuilds remains blocked until JARVIS is signed with a stable Apple Development or Developer ID identity. This machine has no valid code-signing identities; current ad-hoc builds use version-specific designated requirements.
 
 ## Next work
 

@@ -1,9 +1,12 @@
 import AppKit
 import CoreGraphics
+import Security
 import ScreenCaptureKit
 
 @MainActor
 final class ScreenCaptureManager {
+    private static var didRequestScreenCaptureAccess = false
+
     nonisolated static func requestNeedsScreenshot(_ request: String) -> Bool {
         let normalized = request.lowercased()
         let explicitScreenPhrases = [
@@ -16,9 +19,14 @@ final class ScreenCaptureManager {
     }
 
     func captureJPEG() async throws -> Data {
-        guard CGPreflightScreenCaptureAccess()
-            || CGRequestScreenCaptureAccess() else {
-            throw ScreenCaptureError.permissionDenied
+        if !CGPreflightScreenCaptureAccess() {
+            if !Self.didRequestScreenCaptureAccess {
+                Self.didRequestScreenCaptureAccess = true
+                _ = CGRequestScreenCaptureAccess()
+            }
+            guard CGPreflightScreenCaptureAccess() else {
+                throw ScreenCaptureError.permissionDenied
+            }
         }
 
         let content = try await SCShareableContent.current
@@ -51,6 +59,47 @@ final class ScreenCaptureManager {
     }
 }
 
+enum TCCCodeIdentity {
+    static var diagnostic: String {
+        let bundleIdentifier = Bundle.main.bundleIdentifier ?? "unavailable"
+        guard let signingDetails else {
+            return "bundle ID \(bundleIdentifier); code-signing details unavailable"
+        }
+        return "bundle ID \(bundleIdentifier); signing identifier \(signingDetails.identifier); "
+            + "team \(signingDetails.teamIdentifier); designated requirement \(signingDetails.requirement)"
+    }
+
+    private static var signingDetails: (identifier: String, teamIdentifier: String, requirement: String)? {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &code) == errSecSuccess,
+              let code else {
+            return nil
+        }
+
+        var information: CFDictionary?
+        guard SecCodeCopySigningInformation(
+            code,
+            SecCSFlags(rawValue: kSecCSSigningInformation),
+            &information
+        ) == errSecSuccess,
+              let values = information as? [String: Any],
+              let identifier = values[kSecCodeInfoIdentifier as String] as? String else {
+            return nil
+        }
+        let teamIdentifier = values[kSecCodeInfoTeamIdentifier as String] as? String ?? "none"
+
+        var designatedRequirement: SecRequirement?
+        var requirementText: CFString?
+        guard SecCodeCopyDesignatedRequirement(code, [], &designatedRequirement) == errSecSuccess,
+              let designatedRequirement,
+              SecRequirementCopyString(designatedRequirement, [], &requirementText) == errSecSuccess,
+              let requirementText else {
+            return (identifier, teamIdentifier, "unavailable")
+        }
+        return (identifier, teamIdentifier, requirementText as String)
+    }
+}
+
 private enum ScreenCaptureError: LocalizedError {
     case permissionDenied
     case noDisplay
@@ -59,7 +108,7 @@ private enum ScreenCaptureError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .permissionDenied:
-            return "Allow JARVIS in System Settings > Privacy & Security > Screen Recording, then try again."
+            return "macOS did not authorize screen capture for this running JARVIS build. No screenshot was taken. \(TCCCodeIdentity.diagnostic)"
         case .noDisplay:
             return "JARVIS could not find a display to capture."
         case .encodingFailed:

@@ -31,7 +31,7 @@ final class ComputerActionManager {
         guard AXIsProcessTrusted() else {
             return ComputerActionResult(
                 success: false,
-                message: "Allow JARVIS in System Settings > Privacy & Security > Accessibility, then retry."
+                message: "macOS did not authorize Accessibility for this running JARVIS build. No input was sent. \(TCCCodeIdentity.diagnostic)"
             )
         }
 
