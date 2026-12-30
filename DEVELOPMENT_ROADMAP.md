@@ -8,14 +8,14 @@ Last updated: 2026-12-30
 - FastAPI agent orchestration, local LiteLLM/Ollama chat, bounded conversation context, and serialized requests per conversation.
 - Approval lifecycle covers reject, expiry, one-time execution, resume, cancellation, and duplicate decisions.
 - User-triggered one-shot screen capture and local vision analysis. Image bytes are not written to conversation storage.
-- Computer action bridge for one left click, exact text entry (up to 300 characters), and a small set of basic keys. Every action requires the approval card, including in Always Allow mode. The app checks Accessibility trust and expires unclaimed actions after 45 seconds.
+- Computer action bridge for one left click, exact text entry (up to 300 characters), a small set of basic keys, and opening an installed app by bundle identifier. Every action requires the approval card, including in Always Allow mode. App launching validates the installed app identity; input actions check Accessibility trust. Actions expire after 45 seconds.
 - Xcode project discovery, macOS build, unit tests, and UI tests. The chat UI test checks that the screen-share control is present.
 - Git repository initialized and pushed to [ByteCyro/Jarvis](https://github.com/ByteCyro/Jarvis). Local author is configured as ByteCyro. Build output, local databases, virtual environments, model weights, and voice samples are ignored.
 
 ## Current limits
 
 - Screen analysis captures one still image when requested; continuous screen sharing is not implemented.
-- Computer input is gated by approval and macOS Accessibility permission. Live action execution has not been verified because Computer Use access to JARVIS was denied in this session.
+- Computer input is gated by approval and macOS Accessibility permission. Backend dispatch is covered by tests and the native target builds, but live action execution has not been verified because Computer Use access to JARVIS was denied in this session.
 - The agent does not yet receive a persistent visual context for planning actions from the current screen. Coordinates and target descriptions therefore need a reliable screen-grounding path.
 - File and image upload is not implemented.
 - macOS permissions must be granted by the user under System Settings → Privacy & Security → Screen Recording and Accessibility.
@@ -30,5 +30,5 @@ Last updated: 2026-12-30
 
 ## Verification
 
-- Backend: `Backend/.venv/bin/python -m unittest discover -s Backend/tests -v` (24 tests passed at last run).
-- macOS: `xcodebuild -project JARVIS/JARVIS.xcodeproj -scheme JARVIS -configuration Debug -destination 'platform=macOS' -derivedDataPath .xcode-derived CODE_SIGNING_ALLOWED=NO test` (2 UI tests and 1 unit test passed at last run).
+- Backend: `Backend/.venv/bin/python -m unittest discover -s Backend/tests -v` (26 tests passed on 2026-12-30).
+- macOS: `xcodebuild -project JARVIS/JARVIS.xcodeproj -scheme JARVIS -configuration Debug -destination 'platform=macOS' -derivedDataPath .xcode-derived CODE_SIGNING_ALLOWED=NO test` (2 UI tests and 1 unit test passed on 2026-12-30).

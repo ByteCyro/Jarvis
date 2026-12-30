@@ -20,6 +20,14 @@ final class ComputerActionManager {
         guard Date().timeIntervalSince1970 < action.expires_at else {
             return ComputerActionResult(success: false, message: "The approved action expired before it ran.")
         }
+        if action.kind == "open_app" {
+            do {
+                try await openApplication(action.arguments)
+                return ComputerActionResult(success: true, message: "Opened the approved application.")
+            } catch {
+                return ComputerActionResult(success: false, message: error.localizedDescription)
+            }
+        }
         guard AXIsProcessTrusted() else {
             return ComputerActionResult(
                 success: false,
@@ -44,6 +52,42 @@ final class ComputerActionManager {
             }
         } catch {
             return ComputerActionResult(success: false, message: error.localizedDescription)
+        }
+    }
+
+    private func openApplication(_ arguments: [String: JSONValue]) async throws {
+        guard let expectedBundleID = arguments["bundle_id"]?.stringValue,
+              !expectedBundleID.isEmpty,
+              let expectedName = arguments["application"]?.stringValue,
+              !expectedName.isEmpty else {
+            throw ComputerActionError.invalidArguments
+        }
+        guard let applicationURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: expectedBundleID) else {
+            throw ComputerActionError.applicationNotInstalled
+        }
+        let bundle = Bundle(url: applicationURL)
+        let installedName = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+        guard installedName?.localizedCaseInsensitiveCompare(expectedName) == .orderedSame else {
+            throw ComputerActionError.applicationIdentityMismatch
+        }
+        let runningApplication = try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<NSRunningApplication, Error>) in
+            NSWorkspace.shared.openApplication(
+                at: applicationURL,
+                configuration: NSWorkspace.OpenConfiguration()
+            ) { application, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let application {
+                    continuation.resume(returning: application)
+                } else {
+                    continuation.resume(throwing: ComputerActionError.applicationLaunchFailed)
+                }
+            }
+        }
+        guard runningApplication.bundleIdentifier == expectedBundleID else {
+            throw ComputerActionError.applicationLaunchFailed
         }
     }
 
@@ -152,6 +196,9 @@ private enum ComputerActionError: LocalizedError {
     case locationOutOfBounds
     case eventCreationFailed
     case applicationNotRunning
+    case applicationNotInstalled
+    case applicationLaunchFailed
+    case applicationIdentityMismatch
     case applicationActivationFailed
 
     var errorDescription: String? {
@@ -164,6 +211,12 @@ private enum ComputerActionError: LocalizedError {
             return "macOS could not create the approved input event."
         case .applicationNotRunning:
             return "The approved target app is not already running. Open it first, then ask JARVIS to retry."
+        case .applicationNotInstalled:
+            return "macOS could not find an installed app with the approved bundle identifier."
+        case .applicationLaunchFailed:
+            return "macOS could not confirm that the approved application launched."
+        case .applicationIdentityMismatch:
+            return "The approved app name does not match the installed app for that bundle identifier."
         case .applicationActivationFailed:
             return "macOS could not activate the approved target app. No input was sent."
         }

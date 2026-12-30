@@ -1,6 +1,6 @@
 from tools.registry import Tool, registry
 from tools.builtin.system_info import get_system_info
-from tools.builtin.computer_control import click_screen, press_key, type_text
+from tools.builtin.computer_control import click_screen, open_application, press_key, type_text
 
 
 registry.register(
@@ -30,6 +30,34 @@ _APPLICATION_DESCRIPTION = {
     "maxLength": 80,
     "description": "The frontmost macOS app name expected when this action runs.",
 }
+
+registry.register(
+    Tool(
+        name="computer_open_app",
+        description=(
+            "Open or bring an installed macOS application to the front using its exact bundle identifier. "
+            "Ask the user before launching and explain which app will open. The user must approve every "
+            "launch, even when other tools are set to Always Allow."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "application": _APPLICATION_DESCRIPTION,
+                "bundle_id": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 180,
+                    "description": "Exact macOS bundle identifier for the requested installed application.",
+                },
+            },
+            "required": ["application", "bundle_id"],
+            "additionalProperties": False,
+        },
+        function=open_application,
+        permission="sensitive",
+        always_require_approval=True,
+    )
+)
 
 registry.register(
     Tool(
