@@ -8,7 +8,7 @@ Last updated: 2026-12-30
 - FastAPI agent orchestration, local LiteLLM/Ollama chat, bounded conversation context, and serialized requests per conversation.
 - Approval lifecycle covers reject, expiry, one-time execution, resume, cancellation, and duplicate decisions.
 - User-triggered one-shot screen capture and local vision analysis. Image bytes are not written to conversation storage.
-- Computer action bridge for one left click, exact text entry (up to 300 characters), a small set of basic keys, and opening an installed app by bundle identifier. Every action requires the approval card, including in Always Allow mode. App launching validates the installed app identity; input actions check Accessibility trust. Actions expire after 45 seconds.
+- Computer action bridge for one left click, exact text entry (up to 300 characters), a small set of basic keys and standard Command shortcuts, and opening an installed app by bundle identifier. Every action requires the approval card, including in Always Allow mode. App launching validates the installed app identity; input actions check Accessibility trust. Actions expire after 45 seconds.
 - Xcode project discovery, macOS build, unit tests, and UI tests. The chat UI test checks that the screen-share control is present.
 - Git repository initialized and pushed to [ByteCyro/Jarvis](https://github.com/ByteCyro/Jarvis). Local author is configured as ByteCyro. Build output, local databases, virtual environments, model weights, and voice samples are ignored.
 
@@ -30,5 +30,5 @@ Last updated: 2026-12-30
 
 ## Verification
 
-- Backend: `Backend/.venv/bin/python -m unittest discover -s Backend/tests -v` (26 tests passed on 2026-12-30).
+- Backend: `Backend/.venv/bin/python -m unittest discover -s Backend/tests -v` (27 tests passed on 2026-12-30).
 - macOS: `xcodebuild -project JARVIS/JARVIS.xcodeproj -scheme JARVIS -configuration Debug -destination 'platform=macOS' -derivedDataPath .xcode-derived CODE_SIGNING_ALLOWED=NO test` (2 UI tests and 1 unit test passed on 2026-12-30).

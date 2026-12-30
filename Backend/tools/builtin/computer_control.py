@@ -27,3 +27,10 @@ async def press_key(key: str, target: str, application: str) -> dict:
         "press_key",
         {"key": key, "target": target, "application": application},
     )
+
+
+async def press_shortcut(shortcut: str, target: str, application: str) -> dict:
+    return await computer_action_broker.submit(
+        "press_shortcut",
+        {"shortcut": shortcut, "target": target, "application": application},
+    )

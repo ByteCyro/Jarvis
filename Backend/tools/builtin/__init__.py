@@ -1,6 +1,12 @@
 from tools.registry import Tool, registry
 from tools.builtin.system_info import get_system_info
-from tools.builtin.computer_control import click_screen, open_application, press_key, type_text
+from tools.builtin.computer_control import (
+    click_screen,
+    open_application,
+    press_key,
+    press_shortcut,
+    type_text,
+)
 
 
 registry.register(
@@ -128,6 +134,38 @@ registry.register(
             "additionalProperties": False,
         },
         function=press_key,
+        permission="sensitive",
+        always_require_approval=True,
+    )
+)
+
+registry.register(
+    Tool(
+        name="computer_press_shortcut",
+        description=(
+            "Press one supported keyboard shortcut in the named visible UI target. Supported shortcuts: "
+            "Command+A, Command+C, Command+F, Command+L, Command+N, Command+O, Command+P, Command+R, "
+            "Command+S, Command+T, Command+V, Command+W, Command+X, Command+Z, and Command+Shift+Z. "
+            "State the exact shortcut and its purpose before it runs. The user must approve every shortcut."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "shortcut": {
+                    "type": "string",
+                    "enum": [
+                        "Command+A", "Command+C", "Command+F", "Command+L", "Command+N",
+                        "Command+O", "Command+P", "Command+R", "Command+S", "Command+T",
+                        "Command+V", "Command+W", "Command+X", "Command+Z", "Command+Shift+Z",
+                    ],
+                },
+                "target": _TARGET_DESCRIPTION,
+                "application": _APPLICATION_DESCRIPTION,
+            },
+            "required": ["shortcut", "target", "application"],
+            "additionalProperties": False,
+        },
+        function=press_shortcut,
         permission="sensitive",
         always_require_approval=True,
     )

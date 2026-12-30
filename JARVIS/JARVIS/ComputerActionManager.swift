@@ -47,6 +47,9 @@ final class ComputerActionManager {
             case "press_key":
                 try pressKey(action.arguments)
                 return ComputerActionResult(success: true, message: "Pressed the approved key.")
+            case "press_shortcut":
+                try pressShortcut(action.arguments)
+                return ComputerActionResult(success: true, message: "Pressed the approved shortcut.")
             default:
                 return ComputerActionResult(success: false, message: "Unsupported computer action.")
             }
@@ -178,6 +181,19 @@ final class ComputerActionManager {
         up.post(tap: .cghidEventTap)
     }
 
+    private func pressShortcut(_ arguments: [String: JSONValue]) throws {
+        guard let shortcut = arguments["shortcut"]?.stringValue,
+              let (keyCode, flags) = Self.shortcuts[shortcut],
+              let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false) else {
+            throw ComputerActionError.invalidArguments
+        }
+        down.flags = flags
+        up.flags = flags
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+    }
+
     private static let keyCodes: [String: CGKeyCode] = [
         "Return": 36,
         "Tab": 48,
@@ -188,6 +204,24 @@ final class ComputerActionManager {
         "Down": 125,
         "Left": 123,
         "Right": 124,
+    ]
+
+    private static let shortcuts: [String: (CGKeyCode, CGEventFlags)] = [
+        "Command+A": (0, .maskCommand),
+        "Command+C": (8, .maskCommand),
+        "Command+F": (3, .maskCommand),
+        "Command+L": (37, .maskCommand),
+        "Command+N": (45, .maskCommand),
+        "Command+O": (31, .maskCommand),
+        "Command+P": (35, .maskCommand),
+        "Command+R": (15, .maskCommand),
+        "Command+S": (1, .maskCommand),
+        "Command+T": (17, .maskCommand),
+        "Command+V": (9, .maskCommand),
+        "Command+W": (13, .maskCommand),
+        "Command+X": (7, .maskCommand),
+        "Command+Z": (6, .maskCommand),
+        "Command+Shift+Z": (6, [.maskCommand, .maskShift]),
     ]
 }
 

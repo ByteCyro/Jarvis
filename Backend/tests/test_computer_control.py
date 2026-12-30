@@ -175,6 +175,57 @@ class ExplicitComputerApprovalTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["success"])
         self.assertEqual(result["result"]["message"], "Opened the approved application.")
 
+    async def test_approved_shortcut_reaches_native_bridge_once(self):
+        executor = ToolExecutor()
+        arguments = {
+            "shortcut": "Command+S",
+            "target": "current document",
+            "application": "TextEdit",
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch.object(store, "DB_PATH", Path(directory) / "memory.sqlite3"),
+                patch.object(computer_control, "computer_action_broker", computer_action_broker),
+                patch("tools.executor.permission_manager.requires_approval", return_value=False),
+            ):
+                initialize_memory()
+                approval = await executor.execute(
+                    name="computer_press_shortcut",
+                    arguments=arguments,
+                    conversation_id="computer-shortcut-e2e",
+                    tool_call_id="computer-shortcut-1",
+                    assistant_message={"role": "assistant", "tool_calls": []},
+                    agent_state=[{"role": "user", "content": "save this document"}],
+                )
+                self.assertTrue(approval["approval_required"])
+                approval_id = approval["approval"]["id"]
+                self.assertIsNone(await computer_action_broker.next_action())
+
+                self.assertTrue(approval_manager.decide(approval_id, approved=True)["success"])
+                execution = asyncio.create_task(executor.execute_approved(approval_id))
+                for _ in range(20):
+                    action = await computer_action_broker.next_action()
+                    if action is not None:
+                        break
+                    await asyncio.sleep(0)
+                else:
+                    self.fail("Approved shortcut was not dispatched.")
+
+                self.assertEqual(action["kind"], "press_shortcut")
+                self.assertEqual(action["arguments"], arguments)
+                self.assertTrue(
+                    await computer_action_broker.complete(
+                        action["id"],
+                        success=True,
+                        message="Pressed the approved shortcut.",
+                    )
+                )
+                result = await execution
+
+        self.assertTrue(result["success"])
+        self.assertEqual(result["result"]["message"], "Pressed the approved shortcut.")
+
 
 if __name__ == "__main__":
     unittest.main()
