@@ -1,0 +1,13 @@
+model_list:
+  - model_name: jarvis-assistant
+    litellm_params:
+      model: ollama_chat/qwen3.5:4b
+      api_base: http://localhost:11434
+
+  - model_name: jarvis-developer
+    litellm_params:
+      model: ollama_chat/qwen3.5:9b
+      api_base: http://localhost:11434
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

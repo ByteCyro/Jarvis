@@ -1,0 +1,171 @@
+import AppKit
+import ApplicationServices
+import CoreGraphics
+
+struct ComputerActionPayload: Decodable {
+    let id: String
+    let kind: String
+    let arguments: [String: JSONValue]
+    let expires_at: Double
+}
+
+struct ComputerActionResult: Encodable {
+    let success: Bool
+    let message: String
+}
+
+@MainActor
+final class ComputerActionManager {
+    func execute(_ action: ComputerActionPayload) async -> ComputerActionResult {
+        guard Date().timeIntervalSince1970 < action.expires_at else {
+            return ComputerActionResult(success: false, message: "The approved action expired before it ran.")
+        }
+        guard AXIsProcessTrusted() else {
+            return ComputerActionResult(
+                success: false,
+                message: "Allow JARVIS in System Settings > Privacy & Security > Accessibility, then retry."
+            )
+        }
+
+        do {
+            try await activateTargetApplication(action.arguments)
+            switch action.kind {
+            case "click":
+                try click(action.arguments)
+                return ComputerActionResult(success: true, message: "Clicked the approved screen location.")
+            case "type_text":
+                try typeText(action.arguments)
+                return ComputerActionResult(success: true, message: "Typed the approved text.")
+            case "press_key":
+                try pressKey(action.arguments)
+                return ComputerActionResult(success: true, message: "Pressed the approved key.")
+            default:
+                return ComputerActionResult(success: false, message: "Unsupported computer action.")
+            }
+        } catch {
+            return ComputerActionResult(success: false, message: error.localizedDescription)
+        }
+    }
+
+    private func activateTargetApplication(_ arguments: [String: JSONValue]) async throws {
+        guard let expected = arguments["application"]?.stringValue else {
+            throw ComputerActionError.invalidArguments
+        }
+        guard let target = NSWorkspace.shared.runningApplications.first(where: {
+            $0.localizedName?.localizedCaseInsensitiveCompare(expected) == .orderedSame
+                && $0.activationPolicy != .prohibited
+        }) else {
+            throw ComputerActionError.applicationNotRunning
+        }
+        guard target.activate(options: [.activateAllWindows]) else {
+            throw ComputerActionError.applicationActivationFailed
+        }
+        try await Task.sleep(nanoseconds: 250_000_000)
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier else {
+            throw ComputerActionError.applicationActivationFailed
+        }
+    }
+
+    private func click(_ arguments: [String: JSONValue]) throws {
+        guard let x = arguments["x"]?.integerValue,
+              let y = arguments["y"]?.integerValue,
+              NSScreen.screens.first != nil else {
+            throw ComputerActionError.invalidArguments
+        }
+        let point = CGPoint(x: x, y: y)
+        let displayBounds = CGDisplayBounds(CGMainDisplayID())
+        guard displayBounds.contains(point) else {
+            throw ComputerActionError.locationOutOfBounds
+        }
+        guard let down = CGEvent(
+            mouseEventSource: nil,
+            mouseType: .leftMouseDown,
+            mouseCursorPosition: point,
+            mouseButton: .left
+        ), let up = CGEvent(
+            mouseEventSource: nil,
+            mouseType: .leftMouseUp,
+            mouseCursorPosition: point,
+            mouseButton: .left
+        ) else {
+            throw ComputerActionError.eventCreationFailed
+        }
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+    }
+
+    private func typeText(_ arguments: [String: JSONValue]) throws {
+        guard let text = arguments["text"]?.stringValue,
+              !text.isEmpty,
+              text.count <= 300 else {
+            throw ComputerActionError.invalidArguments
+        }
+        let codeUnits = Array(text.utf16)
+        for isKeyDown in [true, false] {
+            guard let event = CGEvent(
+                keyboardEventSource: nil,
+                virtualKey: 0,
+                keyDown: isKeyDown
+            ) else {
+                throw ComputerActionError.eventCreationFailed
+            }
+            codeUnits.withUnsafeBufferPointer { buffer in
+                if let baseAddress = buffer.baseAddress {
+                    event.keyboardSetUnicodeString(
+                        stringLength: buffer.count,
+                        unicodeString: baseAddress
+                    )
+                }
+            }
+            event.post(tap: .cghidEventTap)
+        }
+    }
+
+    private func pressKey(_ arguments: [String: JSONValue]) throws {
+        guard let key = arguments["key"]?.stringValue,
+              let keyCode = Self.keyCodes[key] else {
+            throw ComputerActionError.invalidArguments
+        }
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false) else {
+            throw ComputerActionError.eventCreationFailed
+        }
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+    }
+
+    private static let keyCodes: [String: CGKeyCode] = [
+        "Return": 36,
+        "Tab": 48,
+        "Escape": 53,
+        "Space": 49,
+        "Backspace": 51,
+        "Up": 126,
+        "Down": 125,
+        "Left": 123,
+        "Right": 124,
+    ]
+}
+
+private enum ComputerActionError: LocalizedError {
+    case invalidArguments
+    case locationOutOfBounds
+    case eventCreationFailed
+    case applicationNotRunning
+    case applicationActivationFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidArguments:
+            return "The approved computer action has invalid arguments."
+        case .locationOutOfBounds:
+            return "The approved click is outside the main display."
+        case .eventCreationFailed:
+            return "macOS could not create the approved input event."
+        case .applicationNotRunning:
+            return "The approved target app is not already running. Open it first, then ask JARVIS to retry."
+        case .applicationActivationFailed:
+            return "macOS could not activate the approved target app. No input was sent."
+        }
+    }
+}

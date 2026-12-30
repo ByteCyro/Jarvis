@@ -1,0 +1,85 @@
+
+import inspect
+from typing import Any
+
+from tools.registry import registry
+from permissions.manager import permission_manager
+
+class ToolExecutor:
+
+    async def execute(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        approved: bool = False,
+    ) -> dict[str, Any]:
+
+        tool = registry.get(name)
+
+        if tool is None:
+            return {
+                "success": False,
+                "error": f"Unknown tool: {name}",
+            }
+
+        if not isinstance(arguments, dict):
+            return {
+                "success": False,
+                "error": "Tool arguments must be an object.",
+            }
+
+        if permission_manager.requires_approval(tool.permission) and not approved:
+            return {
+                "success": False,
+                "approval_required": True,
+                "permission": tool.permission,
+                "tool": name,
+            }
+
+        properties = tool.parameters.get("properties", {})
+        required = tool.parameters.get("required", [])
+
+        missing = [
+            key for key in required
+            if key not in arguments
+        ]
+
+        if missing:
+            return {
+                "success": False,
+                "error": f"Missing required arguments: {missing}",
+            }
+
+        if tool.parameters.get("additionalProperties") is False:
+            unexpected = [
+                key for key in arguments
+                if key not in properties
+            ]
+
+            if unexpected:
+                return {
+                    "success": False,
+                    "error": f"Unexpected arguments: {unexpected}",
+                }
+
+        try:
+            result = tool.function(**arguments)
+
+            if inspect.isawaitable(result):
+                result = await result
+
+            return {
+                "success": True,
+                "tool": name,
+                "result": result,
+            }
+
+        except Exception:
+            return {
+                "success": False,
+                "tool": name,
+                "error": "Tool execution failed.",
+            }
+
+
+executor = ToolExecutor()

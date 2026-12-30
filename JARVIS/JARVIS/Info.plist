@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Microphone Usage Description</key>
+	<string>JARVIS needs microphone access to record your voice commands</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>JARVIS captures one screenshot only when you press the screen analysis button, so it can answer questions about what is visible.</string>
+</dict>
+</plist>
