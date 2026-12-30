@@ -135,7 +135,7 @@ final class AIChatManager: ObservableObject {
         }
     }
 
-    func send(message: String, model: String) async {
+    func send(message: String, model: String, screenImage: Data? = nil) async {
 
         let cleanMessage = message.trimmingCharacters(
             in: .whitespacesAndNewlines
@@ -210,7 +210,10 @@ final class AIChatManager: ObservableObject {
 
         // Add the new user message.
         messages.append(
-            ChatEntry(role: "user", content: cleanMessage)
+            ChatEntry(
+                role: "user",
+                content: (screenImage == nil ? "" : "[Screen attached] ") + cleanMessage
+            )
         )
 
         // Add a new assistant response placeholder.
@@ -227,6 +230,7 @@ final class AIChatManager: ObservableObject {
             await streamResponse(
                 message: cleanMessage,
                 model: model,
+                screenImage: screenImage,
                 isCodingRequest: isCodingRequest,
                 requestID: requestID,
                 assistantID: assistantID
@@ -235,64 +239,6 @@ final class AIChatManager: ObservableObject {
 
         generationTask = task
         await task.value
-    }
-
-    func askAboutScreen(image: Data, question: String, model: String) async {
-        guard pendingApproval == nil else {
-            errorMessage = "Resolve the pending action approval before sending another message."
-            return
-        }
-        guard !isLoading else { return }
-
-        let prompt = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visiblePrompt = prompt.isEmpty
-            ? "What is on my screen?"
-            : prompt
-        guard let token = KeychainManager.retrieve() else {
-            errorMessage = AIChatError.missingToken.localizedDescription
-            return
-        }
-
-        speechManager?.stop()
-        response = ""
-        errorMessage = nil
-        isLoading = true
-        messages.append(ChatEntry(role: "user", content: "[Screen shared] " + visiblePrompt))
-        let assistantID = UUID()
-        messages.append(ChatEntry(id: assistantID, role: "assistant", content: ""))
-
-        defer { isLoading = false }
-        do {
-            var request = URLRequest(url: URL(string: "http://127.0.0.1:8000/screen/describe")!)
-            request.httpMethod = "POST"
-            request.setValue(token, forHTTPHeaderField: "X-JARVIS-Token")
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(
-                ScreenDescriptionRequest(
-                    image_base64: image.base64EncodedString(),
-                    question: visiblePrompt,
-                    model: model
-                )
-            )
-
-            let (data, urlResponse) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = urlResponse as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
-                throw AIChatError.serverError
-            }
-            let result = try JSONDecoder().decode(ScreenDescriptionResponse.self, from: data)
-            response = result.reply
-            if let index = messages.firstIndex(where: { $0.id == assistantID }) {
-                messages[index].content = result.reply
-            }
-            speechManager?.receive(result.reply)
-            speechManager?.finishResponse()
-        } catch {
-            errorMessage = error.localizedDescription
-            if let index = messages.firstIndex(where: { $0.id == assistantID }) {
-                messages.remove(at: index)
-            }
-        }
     }
 
     func pollComputerActions() async {
@@ -337,6 +283,7 @@ final class AIChatManager: ObservableObject {
     private func streamResponse(
         message: String,
         model: String,
+        screenImage: Data?,
         isCodingRequest: Bool,
         requestID: UUID,
         assistantID: UUID
@@ -378,7 +325,8 @@ final class AIChatManager: ObservableObject {
             let body = ChatRequest(
                 message: message,
                 conversation_id: conversationID,
-                model: model
+                model: model,
+                image_base64: screenImage?.base64EncodedString()
             )
 
             request.httpBody = try JSONEncoder().encode(body)
@@ -596,16 +544,7 @@ private struct ChatRequest: Encodable {
     let message: String
     let conversation_id: String
     let model: String
-}
-
-private struct ScreenDescriptionRequest: Encodable {
-    let image_base64: String
-    let question: String
-    let model: String
-}
-
-private struct ScreenDescriptionResponse: Decodable {
-    let reply: String
+    let image_base64: String?
 }
 
 private struct ComputerActionEnvelope: Decodable {

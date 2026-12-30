@@ -21,10 +21,29 @@ from computer.broker import computer_action_broker
 router = APIRouter()
 
 
+def _validated_jpeg_base64(encoded: str | None) -> str | None:
+    if encoded is None:
+        return None
+    if encoded.startswith("data:"):
+        encoded = encoded.partition(",")[2]
+    if len(encoded) > 16_000_000:
+        raise HTTPException(status_code=413, detail="Screenshot is too large.")
+    try:
+        image_bytes = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Screenshot data is invalid.")
+    if not image_bytes or len(image_bytes) > 12_000_000:
+        raise HTTPException(status_code=413, detail="Screenshot is empty or too large.")
+    if not image_bytes.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=415, detail="Screenshot must be a JPEG image.")
+    return encoded
+
+
 class ChatRequest(BaseModel):
     message: str
     conversation_id: str
     model: str = "jarvis-assistant"
+    image_base64: str | None = None
 
 
 class ScreenDescriptionRequest(BaseModel):
@@ -64,19 +83,8 @@ async def complete_computer_action(
 @router.post("/screen/describe", dependencies=[Depends(require_api_token)])
 async def describe_screen(request: ScreenDescriptionRequest):
     """Analyze one user-submitted screenshot without persisting its pixels."""
-    encoded = request.image_base64
-    if encoded.startswith("data:"):
-        encoded = encoded.partition(",")[2]
-    if len(encoded) > 16_000_000:
-        raise HTTPException(status_code=413, detail="Screenshot is too large.")
-    try:
-        image_bytes = base64.b64decode(encoded, validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(status_code=400, detail="Screenshot data is invalid.")
-    if not image_bytes or len(image_bytes) > 12_000_000:
-        raise HTTPException(status_code=413, detail="Screenshot is empty or too large.")
-    if not image_bytes.startswith(b"\xff\xd8\xff"):
-        raise HTTPException(status_code=415, detail="Screenshot must be a JPEG image.")
+    encoded = _validated_jpeg_base64(request.image_base64)
+    assert encoded is not None
 
     question = request.question.strip()[:2_000]
     if not question:
@@ -199,11 +207,13 @@ async def health():
 
 @router.post("/chat", dependencies=[Depends(require_api_token)])
 async def chat_endpoint(request: ChatRequest):
+    image_base64 = _validated_jpeg_base64(request.image_base64)
     try:
         result = await process_message(
             message=request.message,
             conversation_id=request.conversation_id,
-            model=request.model
+            model=request.model,
+            image_base64=image_base64,
         )
 
         if isinstance(result, dict) and result.get("approval_required"):
@@ -231,6 +241,7 @@ async def chat_endpoint(request: ChatRequest):
 
 @router.post("/chat/stream", dependencies=[Depends(require_api_token)])
 async def chat_stream_endpoint(request: ChatRequest):
+    image_base64 = _validated_jpeg_base64(request.image_base64)
 
     async def generate():
         try:
@@ -238,6 +249,7 @@ async def chat_stream_endpoint(request: ChatRequest):
                 message=request.message,
                 conversation_id=request.conversation_id,
                 model=request.model,
+                image_base64=image_base64,
             ):
                 if event["type"] == "text":
                     data = {

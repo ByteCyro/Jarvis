@@ -75,6 +75,30 @@ class ApprovalManagerTests(unittest.TestCase):
         self.assertEqual(first_claim["status"], "executing")
         self.assertFalse(second_claim["success"])
 
+    def test_screen_image_is_removed_from_persisted_approval_context(self):
+        approval = self.manager.create(
+            conversation_id="conversation-1",
+            tool_call_id="call-screen",
+            tool_name="computer_click",
+            arguments={"x": 1, "y": 2},
+            permission="sensitive",
+            assistant_message={"role": "assistant", "tool_calls": []},
+            agent_state=[{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Click the search field."},
+                    {"type": "image_url", "image_url": {
+                        "url": "data:image/jpeg;base64,private-screen-pixels"
+                    }},
+                ],
+            }],
+        )
+
+        persisted = self.manager.get_pending("conversation-1")[0]["agent_state"]
+        serialized = str(persisted)
+        self.assertNotIn("private-screen-pixels", serialized)
+        self.assertIn("Screen image omitted", serialized)
+
 
 if __name__ == "__main__":
     unittest.main()

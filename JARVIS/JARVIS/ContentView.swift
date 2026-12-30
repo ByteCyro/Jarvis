@@ -819,10 +819,13 @@ struct JarvisChatPage: View {
                     Task {
                         do {
                             let image = try await screenCapture.captureJPEG()
-                            await chatManager.askAboutScreen(
-                                image: image,
-                                question: userMessage,
-                                model: model
+                            let prompt = userMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+                            await chatManager.send(
+                                message: prompt.isEmpty
+                                    ? "Describe the current screen and help me with what I should do next."
+                                    : prompt,
+                                model: model,
+                                screenImage: image
                             )
                             userMessage = ""
                         } catch {
@@ -849,8 +852,8 @@ struct JarvisChatPage: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .help("Share one screenshot with JARVIS")
-                .accessibilityLabel("Share screen with JARVIS")
+                .help("Attach one screenshot to a chat request")
+                .accessibilityLabel("Attach screen to chat")
                 .accessibilityIdentifier("share-screen")
                 .disabled(chatManager.isLoading || chatManager.pendingApproval != nil)
 

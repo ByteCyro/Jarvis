@@ -79,6 +79,32 @@ class ConversationSerializationTests(unittest.IsolatedAsyncioTestCase):
         save_message.assert_not_called()
         run_agent.assert_not_awaited()
 
+    async def test_screen_image_is_ephemeral_agent_context(self):
+        jpeg_base64 = " /9j/c2NyZWVu "
+        captured = {}
+
+        async def run_agent(messages, model, conversation_id):
+            captured["messages"] = messages
+            return "I can see the screen."
+
+        with (
+            patch.object(orchestrator, "get_context_history", return_value=[]),
+            patch.object(orchestrator, "save_message") as save_message,
+            patch.object(orchestrator, "run_agent", new=AsyncMock(side_effect=run_agent)),
+            patch.object(orchestrator.approval_manager, "get_pending", return_value=[]),
+        ):
+            reply = await orchestrator.process_message(
+                "Click the search field.",
+                "screen-context",
+                image_base64=jpeg_base64.strip(),
+            )
+
+        user_content = captured["messages"][-1]["content"]
+        self.assertEqual(reply, "I can see the screen.")
+        self.assertEqual(user_content[0], {"type": "text", "text": "Click the search field."})
+        self.assertIn(jpeg_base64.strip(), user_content[1]["image_url"]["url"])
+        self.assertEqual(save_message.call_args_list[0].args[2], "Click the search field.")
+
 
 if __name__ == "__main__":
     unittest.main()

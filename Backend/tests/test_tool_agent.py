@@ -104,6 +104,18 @@ class ToolAgentApprovalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response["approval"], approval)
         self.assertEqual(response["conversation_id"], "conversation-1")
 
+    async def test_chat_endpoint_rejects_invalid_screen_image(self):
+        with patch.object(routes, "process_message", new=AsyncMock()) as process:
+            with self.assertRaises(routes.HTTPException) as raised:
+                await routes.chat_endpoint(routes.ChatRequest(
+                    message="Inspect this",
+                    conversation_id="conversation-1",
+                    image_base64="bm90LWEtanBlZw==",
+                ))
+
+        self.assertEqual(raised.exception.status_code, 415)
+        process.assert_not_awaited()
+
     async def test_non_streaming_agent_returns_approval_context(self):
         assistant = {"role": "assistant", "tool_calls": [tool_call("write-1", "write_file")]}
         approval = {"id": "approval-1", "tool_name": "write_file"}

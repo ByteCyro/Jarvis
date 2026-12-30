@@ -42,6 +42,7 @@ class ApprovalManager:
     ) -> dict:
 
         approval_id = str(uuid.uuid4())
+        safe_agent_state = _without_inline_images(agent_state)
 
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(
@@ -76,7 +77,7 @@ class ApprovalManager:
                     now.isoformat(),
                     expires_at.isoformat(),
                     json.dumps(assistant_message),
-                    json.dumps(agent_state),
+                    json.dumps(safe_agent_state),
                 ),
             )
 
@@ -300,3 +301,20 @@ class ApprovalManager:
 
 
 approval_manager = ApprovalManager()
+
+
+def _without_inline_images(messages: list[dict]) -> list[dict]:
+    """Remove screen pixels from approval state persisted across app restarts."""
+    sanitized = []
+    for message in messages:
+        item = dict(message)
+        content = item.get("content")
+        if isinstance(content, list):
+            item["content"] = [
+                part if part.get("type") != "image_url"
+                else {"type": "text", "text": "[Screen image omitted after action planning.]"}
+                for part in content
+                if isinstance(part, dict)
+            ]
+        sanitized.append(item)
+    return sanitized

@@ -75,6 +75,7 @@ async def process_message(
     message: str,
     conversation_id: str,
     model: str = "jarvis-assistant",
+    image_base64: str | None = None,
 ) -> str | dict:
     async with _serialized_conversation(
         conversation_id,
@@ -82,10 +83,19 @@ async def process_message(
     ):
         history = get_context_history(conversation_id)
 
+        user_content: str | list[dict] = message
+        if image_base64:
+            user_content = [
+                {"type": "text", "text": message},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"},
+                },
+            ]
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             *history,
-            {"role": "user", "content": message},
+            {"role": "user", "content": user_content},
         ]
 
         save_message(conversation_id, "user", message)
@@ -106,16 +116,26 @@ async def stream_message(
     message: str,
     conversation_id: str,
     model: str = "jarvis-assistant",
+    image_base64: str | None = None,
 ):
     async with _serialized_conversation(
         conversation_id,
         reject_pending_approval=True,
     ):
         history = get_context_history(conversation_id)
+        user_content: str | list[dict] = message
+        if image_base64:
+            user_content = [
+                {"type": "text", "text": message},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"},
+                },
+            ]
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             *history,
-            {"role": "user", "content": message},
+            {"role": "user", "content": user_content},
         ]
         save_message(conversation_id, "user", message)
         assistant_reply = ""
